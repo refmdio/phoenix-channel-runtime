@@ -13,13 +13,19 @@ use phoenix_channel_client::{
     static_join_payload,
 };
 use phoenix_channel_runtime::{Payload, ProtocolEvent, ReplyStatus};
-use phoenix_channel_runtime_native::{NativeConnector, NativeSocket, NativeTimer};
+use phoenix_channel_runtime_native::{
+    NativeConnector, NativeOptions, NativeSocket, NativeTimer, NativeTransportOptions,
+};
 use serde_json::json;
 
 struct PhoenixServer(Child);
 
 impl PhoenixServer {
     fn start(port: u16) -> Self {
+        Self::start_with(port, &[])
+    }
+
+    fn start_with(port: u16, environment: &[(&str, String)]) -> Self {
         let fixture = std::env::var_os("PHOENIX_FIXTURE_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| {
@@ -30,20 +36,34 @@ impl PhoenixServer {
             .args(["run", "--no-halt"])
             .current_dir(fixture)
             .env("PORT", port.to_string())
+            .envs(
+                environment
+                    .iter()
+                    .map(|(key, value)| (*key, value.as_str())),
+            )
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit())
             .spawn()
             .expect("failed to start the Phoenix fixture");
         let server = Self(child);
-        let deadline = Instant::now() + Duration::from_secs(30);
-        while Instant::now() < deadline {
-            if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-                return server;
+        let ports = std::iter::once(port).chain(
+            environment
+                .iter()
+                .filter(|(key, _)| *key == "TLS_PORT")
+                .map(|(_, value)| value.parse::<u16>().expect("TLS_PORT is a port")),
+        );
+        for port in ports.collect::<Vec<_>>() {
+            let deadline = Instant::now() + Duration::from_secs(30);
+            while TcpStream::connect(("127.0.0.1", port)).is_err() {
+                assert!(
+                    Instant::now() < deadline,
+                    "Phoenix fixture did not start within 30 seconds"
+                );
+                thread::sleep(Duration::from_millis(50));
             }
-            thread::sleep(Duration::from_millis(50));
         }
-        panic!("Phoenix fixture did not start within 30 seconds");
+        server
     }
 }
 
@@ -248,4 +268,134 @@ async fn interoperates_with_a_real_phoenix_server() {
         .expect("native channel should rejoin");
     assert_eq!(reply.response, json!({"after": "reconnect"}));
     socket.shutdown().await.expect("native worker should stop");
+}
+
+/// A Phoenix fixture serving TLS 1.3 with only the hybrid post-quantum key
+/// exchange group, and the client configuration that trusts its certificate.
+struct TlsFixture {
+    _server: PhoenixServer,
+    _directory: TempDirectory,
+    tls_port: u16,
+    root: rustls::pki_types::CertificateDer<'static>,
+}
+
+struct TempDirectory(PathBuf);
+
+impl Drop for TempDirectory {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+impl TlsFixture {
+    fn start() -> Self {
+        let certificate = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()])
+            .expect("failed to generate the test certificate");
+        let directory = std::env::temp_dir().join(format!(
+            "phoenix-channel-runtime-tls-{}-{}",
+            std::process::id(),
+            available_port()
+        ));
+        std::fs::create_dir_all(&directory).expect("failed to create the certificate directory");
+        let certfile = directory.join("cert.pem");
+        let keyfile = directory.join("key.pem");
+        std::fs::write(&certfile, certificate.cert.pem()).expect("failed to write the certificate");
+        std::fs::write(&keyfile, certificate.signing_key.serialize_pem())
+            .expect("failed to write the key");
+
+        let tls_port = available_port();
+        let server = PhoenixServer::start_with(
+            available_port(),
+            &[
+                ("TLS_PORT", tls_port.to_string()),
+                ("TLS_CERTFILE", certfile.display().to_string()),
+                ("TLS_KEYFILE", keyfile.display().to_string()),
+            ],
+        );
+
+        Self {
+            _server: server,
+            _directory: TempDirectory(directory),
+            tls_port,
+            root: certificate.cert.der().clone(),
+        }
+    }
+
+    fn client_config(&self, provider: rustls::crypto::CryptoProvider) -> rustls::ClientConfig {
+        let mut roots = rustls::RootCertStore::empty();
+        roots
+            .add(self.root.clone())
+            .expect("the test certificate is a valid root");
+        rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(provider))
+            .with_safe_default_protocol_versions()
+            .expect("the provider supports the default protocol versions")
+            .with_root_certificates(roots)
+            .with_no_client_auth()
+    }
+
+    async fn connect(&self, config: rustls::ClientConfig) -> bool {
+        let options = NativeOptions::default()
+            .transport(NativeTransportOptions::default().tls_config(std::sync::Arc::new(config)));
+        let socket = NativeSocket::spawn_with_options(
+            format!("wss://localhost:{}/socket", self.tls_port),
+            ConnectionConfig::default()
+                .param("client", "rust")
+                .param("token", "secret"),
+            options,
+        )
+        .expect("native worker should start");
+        let mut statuses = socket.status_changes();
+        let _ = socket.connect().await;
+        let connected = tokio::time::timeout(Duration::from_secs(5), async {
+            while socket.status() != phoenix_channel_client::SocketStatus::Connected {
+                if statuses.changed().await.is_err() {
+                    return false;
+                }
+            }
+            true
+        })
+        .await
+        .unwrap_or(false);
+        let _ = socket.shutdown().await;
+        connected
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn connects_over_tls_with_hybrid_post_quantum_key_exchange() {
+    if std::env::var_os("PHOENIX_E2E").is_none() {
+        return;
+    }
+
+    let fixture = TlsFixture::start();
+    // The default provider of the crate's TLS stack, as used by the transport.
+    let default_provider = rustls::ClientConfig::builder()
+        .with_root_certificates(rustls::RootCertStore::empty())
+        .with_no_client_auth()
+        .crypto_provider()
+        .as_ref()
+        .clone();
+
+    assert!(
+        fixture
+            .connect(fixture.client_config(default_provider))
+            .await,
+        "the default provider should complete a handshake with X25519MLKEM768"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn tls_fixture_rejects_classical_key_exchange() {
+    if std::env::var_os("PHOENIX_E2E").is_none() {
+        return;
+    }
+
+    let fixture = TlsFixture::start();
+    let mut classical = rustls::crypto::aws_lc_rs::default_provider();
+    classical.kx_groups = vec![rustls::crypto::aws_lc_rs::kx_group::X25519];
+
+    assert!(
+        !fixture.connect(fixture.client_config(classical)).await,
+        "the fixture must not accept a classical key exchange"
+    );
 }

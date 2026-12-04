@@ -15,22 +15,20 @@ categories = ["asynchronous", "wasm", "web-programming::websocket"]
 default-target = "wasm32-unknown-unknown"
 targets = ["wasm32-unknown-unknown"]
 
-[dependencies]
-phoenix-channel-client = { version = "0.1.1", path = "../phoenix-channel-client" }
-phoenix-channel-runtime = { version = "0.1.1", path = "../phoenix-channel-runtime" }
-
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 base64.workspace = true
+phoenix-channel-client = { version = "0.1.2", path = "../phoenix-channel-client" }
+phoenix-channel-runtime = { version = "0.1.2", path = "../phoenix-channel-runtime" }
 futures.workspace = true
-gloo-net = { version = "0.7.0", features = ["json", "websocket"] }
-gloo-timers = { version = "0.3.0", features = ["futures"] }
+gloo-net = { version = "0.8.0", features = ["json", "websocket"] }
+gloo-timers = { version = "0.4.1", features = ["futures"] }
 serde.workspace = true
 serde_json.workspace = true
 url.workspace = true
-wasm-bindgen = "0.2.120"
-wasm-bindgen-futures = "0.4.70"
-web-sys = { version = "0.3.97", features = ["AbortController", "AbortSignal", "Document", "Event", "EventTarget", "Performance", "VisibilityState", "Window"] }
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+web-sys = { version = "0.3.107", features = ["AbortController", "AbortSignal", "Document", "Event", "EventTarget", "Performance", "VisibilityState", "Window"] }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
 serde_json.workspace = true
-wasm-bindgen-test = "0.3.76"
+wasm-bindgen-test = "0.3.80"
