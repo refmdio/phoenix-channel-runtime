@@ -192,7 +192,10 @@ assert!(matches!(
 - Phoenix Channels serializer: v2 (`vsn=2.0.0`)
 - Phoenix server integration tests: Phoenix 1.7 and 1.8
 - Rust: 1.85 or newer
-- Native: Tokio with Rustls WebSockets
+- Native: Tokio with Rustls WebSockets, using aws-lc-rs and preferring the
+  hybrid post-quantum key exchange `X25519MLKEM768`
+- Phoenix TLS integration test: Erlang/OTP 29 with TLS 1.3 restricted to
+  `X25519MLKEM768`
 - Browser: WebSocket and Phoenix LongPoll on `wasm32-unknown-unknown`
 
 ## Verification
