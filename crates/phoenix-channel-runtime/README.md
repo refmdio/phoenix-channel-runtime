@@ -1,5 +1,7 @@
 # phoenix-channel-runtime
 
+[crates.io](https://crates.io/crates/phoenix-channel-runtime) · [docs.rs](https://docs.rs/phoenix-channel-runtime)
+
 Phoenix Channels v2 protocol building blocks for Rust.
 
 This crate contains the transport-independent frame codec, protocol state

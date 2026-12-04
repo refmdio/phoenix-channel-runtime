@@ -1,5 +1,7 @@
 # phoenix-channel-runtime-web
 
+[crates.io](https://crates.io/crates/phoenix-channel-runtime-web) · [docs.rs](https://docs.rs/phoenix-channel-runtime-web)
+
 Browser WebSocket and Phoenix LongPoll transports for
 `wasm32-unknown-unknown`.
 

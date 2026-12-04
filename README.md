@@ -5,12 +5,12 @@ Rust clients and protocol building blocks for Phoenix Channels v2.
 The workspace provides a managed client, native and browser transports, and a
 lower-level protocol crate:
 
-| Crate | Purpose |
-| --- | --- |
-| [`phoenix-channel-client`](crates/phoenix-channel-client) | Managed sockets, channels, reconnects, rejoins, Presence, and request timeouts |
-| [`phoenix-channel-runtime-native`](crates/phoenix-channel-runtime-native) | Tokio WebSocket transport and a `Send + Sync` worker API |
-| [`phoenix-channel-runtime-web`](crates/phoenix-channel-runtime-web) | Browser WebSocket transport with LongPoll fallback and page lifecycle handling |
-| [`phoenix-channel-runtime`](crates/phoenix-channel-runtime) | Phoenix v2 frames, binary serialization, Presence synchronization, and protocol state |
+| Crate | Purpose | Package |
+| --- | --- | --- |
+| [`phoenix-channel-client`](crates/phoenix-channel-client) | Managed sockets, channels, reconnects, rejoins, Presence, and request timeouts | [crates.io](https://crates.io/crates/phoenix-channel-client) · [docs.rs](https://docs.rs/phoenix-channel-client) |
+| [`phoenix-channel-runtime-native`](crates/phoenix-channel-runtime-native) | Tokio WebSocket transport and a `Send + Sync` worker API | [crates.io](https://crates.io/crates/phoenix-channel-runtime-native) · [docs.rs](https://docs.rs/phoenix-channel-runtime-native) |
+| [`phoenix-channel-runtime-web`](crates/phoenix-channel-runtime-web) | Browser WebSocket transport with LongPoll fallback and page lifecycle handling | [crates.io](https://crates.io/crates/phoenix-channel-runtime-web) · [docs.rs](https://docs.rs/phoenix-channel-runtime-web) |
+| [`phoenix-channel-runtime`](crates/phoenix-channel-runtime) | Phoenix v2 frames, binary serialization, Presence synchronization, and protocol state | [crates.io](https://crates.io/crates/phoenix-channel-runtime) · [docs.rs](https://docs.rs/phoenix-channel-runtime) |
 
 ## Native client
 

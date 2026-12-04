@@ -1,5 +1,7 @@
 # phoenix-channel-client
 
+[crates.io](https://crates.io/crates/phoenix-channel-client) · [docs.rs](https://docs.rs/phoenix-channel-client)
+
 Managed sockets and channels for Phoenix Channels v2.
 
 The client owns heartbeat, reconnect, rejoin, buffering, timeout, Presence, and

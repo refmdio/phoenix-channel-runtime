@@ -1,5 +1,7 @@
 # phoenix-channel-runtime-native
 
+[crates.io](https://crates.io/crates/phoenix-channel-runtime-native) · [docs.rs](https://docs.rs/phoenix-channel-runtime-native)
+
 Native Tokio WebSocket transport for Phoenix Channels v2.
 
 `NativeSocket` runs the managed client on a dedicated current-thread Tokio
